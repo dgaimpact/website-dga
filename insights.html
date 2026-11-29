@@ -74,7 +74,17 @@
   .nav-links a { color: var(--gray-400); text-decoration: none; font-size: 0.88rem; font-weight: 500; transition: color 0.2s; }
   .nav-links a:hover { color: var(--white); }
   .nav-links a.nav-cta { color: var(--white); background: var(--blue); padding: 8px 16px; border-radius: 8px; }
-  .nav-links a[href="/insights"] { color: var(--green); }
+  .nav-links a.nav-insights { color: var(--green); display: flex; align-items: center; gap: 6px; }
+  .nav-pill-new {
+    background: rgba(164, 214, 94, 0.14);
+    color: var(--green);
+    border: 1px solid rgba(164, 214, 94, 0.4);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
 
   section { padding: 100px 2rem; position: relative; }
   .section-inner { max-width: 1100px; margin: 0 auto; }
@@ -86,9 +96,38 @@
 
   .insights-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 28px;
   }
+
+  @media (max-width: 980px) {
+    .insights-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 640px) {
+    .insights-grid { grid-template-columns: 1fr; }
+  }
+
+  .insights-load-more {
+    display: flex;
+    justify-content: center;
+    padding: 36px 0 0;
+  }
+
+  .insights-load-more button {
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--gray-300);
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    padding: 11px 26px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+
+  .insights-load-more button:hover { border-color: var(--blue); color: var(--white); }
 
   .insight-card {
     background: var(--navy-light);
@@ -144,7 +183,7 @@
     <li><a href="/#products">Products</a></li>
     <li><a href="/#opportunity">Why AI</a></li>
     <li><a href="/#about">About</a></li>
-    <li><a href="/insights">Insights</a></li>
+    <li><a href="/insights" class="nav-insights">Insights <span class="nav-pill-new">NEW</span></a></li>
     <li><a href="/#cta" class="nav-cta">Get Started →</a></li>
   </ul>
 </nav>
@@ -153,8 +192,8 @@
 <section class="insights-hero">
   <div class="section-inner">
     <div class="section-label">Insights</div>
-    <h1 class="section-title">AI Visibility Strategy, from the people who build it</h1>
-    <p class="section-desc">Articles on how AI systems find, verify, and recommend professionals — written as part of our own AI visibility practice.</p>
+    <h1 class="section-title">What DGA Impact is learning about AI visibility</h1>
+    <p class="section-desc">Articles from DGA's own monthly Authority Hub™ cycle — the same audit-and-content process we run for every subscriber, applied to ourselves.</p>
   </div>
 </section>
 
@@ -227,29 +266,56 @@
       }
     }
 
+    // "Load more" pages over the articles already returned by one feed call (up to 20 today —
+    // the feed endpoint has no offset/limit params yet, so this is client-side pagination over
+    // one fetched batch, not a second server round-trip. PAGE_SIZE matches the fixed 3-column
+    // desktop grid so a full row loads at a time.
+    var PAGE_SIZE = 3;
+    var allArticles = [];
+    var shown = 0;
+
+    function cardHtml(a) {
+      var img = a.hero_image_url
+        ? '<img src="' + escapeHtml(a.hero_image_url) + '" alt="" loading="lazy">'
+        : '';
+      return '' +
+        '<a class="insight-card" href="' + escapeHtml(a.url) + '" target="_blank" rel="noopener">' +
+          img +
+          '<div class="insight-card-body">' +
+            '<div class="insight-card-date">' + escapeHtml(formatDate(a.published_at)) + '</div>' +
+            '<div class="insight-card-title">' + escapeHtml(a.title) + '</div>' +
+            '<div class="insight-card-excerpt">' + escapeHtml(a.excerpt) + '</div>' +
+            '<div class="insight-card-link">Read more →</div>' +
+          '</div>' +
+        '</a>';
+    }
+
+    function renderPage() {
+      var grid = document.getElementById('insights-grid-inner');
+      var slice = allArticles.slice(0, shown);
+      grid.innerHTML = slice.map(cardHtml).join('');
+      var loadMoreWrap = document.getElementById('insights-load-more-wrap');
+      loadMoreWrap.innerHTML = shown < allArticles.length
+        ? '<div class="insights-load-more"><button type="button" id="insights-load-more-btn">Load more articles</button></div>'
+        : '';
+      var btn = document.getElementById('insights-load-more-btn');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          shown = Math.min(shown + PAGE_SIZE, allArticles.length);
+          renderPage();
+        });
+      }
+    }
+
     function render(articles) {
       if (!articles || articles.length === 0) {
         root.innerHTML = '<div class="insights-state">No articles published yet — check back soon.</div>';
         return;
       }
-      var html = '<div class="insights-grid">';
-      articles.forEach(function (a) {
-        var img = a.hero_image_url
-          ? '<img src="' + escapeHtml(a.hero_image_url) + '" alt="" loading="lazy">'
-          : '';
-        html += '' +
-          '<a class="insight-card" href="' + escapeHtml(a.url) + '" target="_blank" rel="noopener">' +
-            img +
-            '<div class="insight-card-body">' +
-              '<div class="insight-card-date">' + escapeHtml(formatDate(a.published_at)) + '</div>' +
-              '<div class="insight-card-title">' + escapeHtml(a.title) + '</div>' +
-              '<div class="insight-card-excerpt">' + escapeHtml(a.excerpt) + '</div>' +
-              '<div class="insight-card-link">Read article →</div>' +
-            '</div>' +
-          '</a>';
-      });
-      html += '</div>';
-      root.innerHTML = html;
+      allArticles = articles;
+      shown = Math.min(PAGE_SIZE, allArticles.length);
+      root.innerHTML = '<div class="insights-grid" id="insights-grid-inner"></div><div id="insights-load-more-wrap"></div>';
+      renderPage();
     }
 
     fetch(FEED_URL)
