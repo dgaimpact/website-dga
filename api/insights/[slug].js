@@ -7,14 +7,56 @@
 // (authority-hub-frontend PR #352) -- until that merges, this always 404s, which is the
 // correct, safe state: no article is "self-published" before the data to render it exists.
 //
-// Article schema: left as a TODO placeholder pending confirmation of the exact JSON-LD shape
-// the existing vault.dgaimpact.com article page uses -- see the companion plan doc. Do not
-// invent fields; match the Vault page's own schema exactly once confirmed, so the two surfaces
-// make identical structured-data claims about the same article.
+// Article JSON-LD (Phase B, 2026-11-29): matches the exact shape
+// lib/seo/article-schema.ts's buildArticleSchemas() emits on the Vault page --
+// '@type': 'Article', headline/datePublished/dateModified/wordCount/author/publisher/
+// mainEntityOfPage/image -- confirmed by reading that file directly, not guessed. Two
+// deliberate, flagged simplifications rather than invented values:
+//   1. author/publisher are hardcoded here, not fetched -- this build is scoped to the one
+//      account (DGA-28213) permanently, so there's nothing to look up.
+//   2. `image` is a plain URL string, not the Vault page's full ImageObject (which carries
+//      license/copyright/creator fields this function has no verified values for). A plain
+//      string is valid schema.org, just less rich -- flagged for Steve, not silently matched.
+// dateModified = datePublished, same as the Vault page -- there's no real last-modified
+// signal anywhere in this pipeline, so this doesn't invent one either.
 
 const { pageShell, escapeHtml, formatDate } = require('../../lib/layout');
 
 const FEED_URL = 'https://app.dgaimpact.com/api/public/dga-insights-feed';
+
+const DGA_AUTHOR = {
+  '@type': 'Person',
+  name: 'DGA Impact Inc.',
+  jobTitle: 'AI Visibility Consultant',
+  url: 'https://www.dgaimpact.com',
+  sameAs: ['https://www.linkedin.com/company/dga-impact-inc'],
+};
+const DGA_PUBLISHER = {
+  '@type': 'Organization',
+  name: 'Authority Hub by DGA Impact Inc.',
+  url: 'https://ah.dgaimpact.com',
+};
+
+function countWords(html) {
+  const text = String(html || '').replace(/<[^>]+>/g, ' ');
+  return (text.match(/\S+/g) || []).length;
+}
+
+function articleJsonLd(article, canonical) {
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: article.title,
+    datePublished: article.published_at,
+    dateModified: article.published_at,
+    wordCount: countWords(article.body_html),
+    author: DGA_AUTHOR,
+    publisher: DGA_PUBLISHER,
+    mainEntityOfPage: canonical,
+  };
+  if (article.hero_image_url) schema.image = article.hero_image_url;
+  return `<script type="application/ld+json">${JSON.stringify(schema)}</script>`;
+}
 
 function notFoundPage() {
   const bodyContent = `
@@ -63,6 +105,7 @@ function articlePage(article) {
     canonical,
     ogImage: article.hero_image_url || undefined,
     ogType: 'article',
+    extraHead: articleJsonLd(article, canonical),
     bodyContent,
   });
 }
