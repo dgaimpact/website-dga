@@ -21,6 +21,7 @@
 // signal anywhere in this pipeline, so this doesn't invent one either.
 
 const { pageShell, escapeHtml, formatDate } = require('../../lib/layout');
+const { extractMetaDescription } = require('../../lib/meta-description');
 
 const FEED_URL = 'https://app.dgaimpact.com/api/public/dga-insights-feed';
 
@@ -30,14 +31,17 @@ const FEED_URL = 'https://app.dgaimpact.com/api/public/dga-insights-feed';
 // Inc. is an AI Visibility Consultant in Niagara Falls / Fort Erie, ON specializing in...") before
 // the article-specific content ever starts, so most of these collapsed to the same text at
 // search-snippet truncation length -- confirmed Bing's "identical meta descriptions" finding, not
-// assumed. Each entry below leads with that same article's own first SUBSTANTIVE sentence instead
-// (hand-picked from the real body, skipping both the boilerplate intro and the generic
-// market-coverage filler sentence that follows it in several of these), ~140-150 characters.
-// Known limitation, flagged rather than silently extended: this is a fixed map for the 9 articles
-// live today, not a general extractor -- a FUTURE article not in this map falls back to the exact
-// prior behavior (excerpt, else title), which may reproduce the same boilerplate-opener problem
-// if the underlying P4 content-generation pipeline still opens every article the same way. That
-// pipeline fix is a separate, bigger piece of scope this PR doesn't touch.
+// assumed.
+//
+// Follow-up (2026-11-29, same day): the first fix was a fixed map for the 9 articles live at the
+// time, which would have regressed every FUTURE article back to the same boilerplate-opener
+// problem. lib/meta-description.js's extractMetaDescription() is the general rule that backs it
+// now -- it mechanically strips the same known boilerplate sentence(s) from any article's excerpt
+// (or body, when the excerpt doesn't leave enough afterward) and leads with whatever's left,
+// truncated to a real description length. The 9 entries below are kept as hand-curated overrides
+// because they read better than the mechanical rule can -- picked by actually reading each
+// article rather than a fixed regex -- but they're no longer the only thing standing between a
+// new article and the boilerplate opener.
 const META_DESCRIPTION_OVERRIDES = {
   'ai-visibility-strategy-in-niagara-falls-fort-erie-certifications-gain-ai-trust':
     'A professional can hold every required license and designation and still be invisible to the AI systems clients now ask instead of searching Google.',
@@ -136,7 +140,7 @@ function articlePage(article) {
 
   return pageShell({
     title: `${article.title} | DGA Impact Inc.`,
-    description: META_DESCRIPTION_OVERRIDES[article.slug] || article.excerpt || article.title,
+    description: META_DESCRIPTION_OVERRIDES[article.slug] || extractMetaDescription(article) || article.excerpt || article.title,
     canonical,
     ogImage: article.hero_image_url || undefined,
     ogType: 'article',

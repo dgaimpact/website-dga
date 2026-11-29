@@ -1,46 +1,47 @@
-// IndexNow submission cron (2026-11-29) -- "ping IndexNow when an /insights article publishes."
-// website-dga has no database, no publish webhook, and no persisted "have I seen this slug
-// before" state (that would be new infrastructure, out of this PR's scope) -- so this runs on a
-// daily schedule (vercel.json's `crons`) and resubmits every CURRENTLY renderable URL every time.
-// That's safe, not wasteful in any way IndexNow itself cares about: re-submitting an
-// already-indexed URL is explicitly fine per IndexNow's own spec, and the real-world effect is
-// that a newly published article gets pinged within at most 24 hours of going live, fully
-// self-contained in this repo. A more instant, publish-event-triggered ping would need a small
-// webhook call FROM authority-hub-frontend's own publish path -- a separate, cross-repo change,
-// flagged here rather than built silently.
+// IndexNow incremental submission cron (2026-11-29, revised same day) -- "ping IndexNow when an
+// /insights article publishes."
 //
-// Also doubles as the "one-time submit of the current sitemap URLs" this PR asks for -- calling
-// this route once by hand does exactly that, using the exact same URL set api/sitemap.js already
-// serves (same feed, same `slug && body_html` filter), so IndexNow and the sitemap can never
-// disagree about what's actually live.
+// First version resubmitted every current URL on every daily run. Repeated resubmission of
+// unchanged URLs can read as spam to IndexNow, so this now submits only the homepage, the
+// /insights index, and articles PUBLISHED in the last 24 hours (by `published_at` -- the only
+// timestamp the feed exposes; there is no `updated_at`, so an edit to an already-published
+// article can't be detected and re-pinged by this route. That's a real gap, flagged rather than
+// silently assumed away: closing it would need the feed to start exposing a last-modified
+// timestamp, which is authority-hub-frontend's side, not this repo's).
+//
+// website-dga still has no database or publish webhook, so "last 24 hours" on a daily schedule is
+// the self-contained way to approximate "on publish" without new infrastructure -- a newly
+// published article is pinged within at most 24 hours, once, and is not resubmitted again by this
+// route afterward. The one-time full-catalog submission this PR also asks for is a SEPARATE route
+// (api/cron/indexnow-initial-submit.js), triggered once by hand after this deploys, not a
+// property of this daily cron.
 const { submitToIndexNow } = require('../../lib/indexnow');
+const { fetchRenderableArticles, articleUrl } = require('../../lib/insights-feed');
 
-const FEED_URL = 'https://app.dgaimpact.com/api/public/dga-insights-feed';
+const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 module.exports = async (req, res) => {
-  let articles = [];
+  let articles;
   try {
-    const feedRes = await fetch(FEED_URL, { signal: AbortSignal.timeout(8000) });
-    if (feedRes.ok) {
-      const data = await feedRes.json();
-      articles = Array.isArray(data.articles) ? data.articles : [];
-    } else {
-      res.status(502).json({ error: `feed returned ${feedRes.status}` });
-      return;
-    }
+    articles = await fetchRenderableArticles();
   } catch (err) {
     res.status(502).json({ error: 'feed fetch failed: ' + (err && err.message) });
     return;
   }
 
-  const urls = [
-    'https://www.dgaimpact.com/',
-    'https://www.dgaimpact.com/insights',
-    ...articles
-      .filter((a) => a.slug && a.body_html) // same renderable-page guarantee as the sitemap
-      .map((a) => `https://www.dgaimpact.com/insights/${encodeURIComponent(a.slug)}`),
-  ];
+  const now = Date.now();
+  const recentlyPublished = articles.filter((a) => {
+    const publishedAt = new Date(a.published_at).getTime();
+    return Number.isFinite(publishedAt) && now - publishedAt <= ONE_DAY_MS;
+  });
 
+  if (recentlyPublished.length === 0) {
+    console.log('[indexnow-submit] nothing published in the last 24h, nothing to submit');
+    res.status(200).json({ success: true, submitted: 0, urls: [] });
+    return;
+  }
+
+  const urls = recentlyPublished.map((a) => articleUrl(a.slug));
   const result = await submitToIndexNow(urls);
   if (!result.ok) {
     console.error('[indexnow-submit] failed:', result.error);
@@ -48,6 +49,6 @@ module.exports = async (req, res) => {
     return;
   }
 
-  console.log(`[indexnow-submit] submitted ${result.submitted} URL(s) to IndexNow`);
+  console.log(`[indexnow-submit] submitted ${result.submitted} URL(s) published in the last 24h to IndexNow`);
   res.status(200).json({ success: true, submitted: result.submitted, urls });
 };
