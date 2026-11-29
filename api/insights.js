@@ -157,6 +157,18 @@ function page(innerHtml) {
 
   .insights-hero { padding-top: 160px; padding-bottom: 40px; }
 
+  .insights-intro {
+    border-top: 1px solid rgba(74, 159, 216, 0.14);
+    padding-top: 28px;
+    margin-bottom: 48px;
+  }
+  .insights-intro p {
+    max-width: 820px;
+    font-size: 1rem;
+    line-height: 1.75;
+    color: var(--gray-300);
+  }
+
   .insights-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -264,6 +276,9 @@ function page(innerHtml) {
 
 <section style="padding-top: 0;">
   <div class="section-inner">
+    <div class="insights-intro">
+      <p>DGA Impact Inc. runs Authority Hub, a platform that helps professionals build the conditions for being found and cited by AI systems like ChatGPT, Gemini and Perplexity. Our own business goes through the same audit-and-content process our subscribers do: we check what AI systems currently say about us, then publish what we learn. These articles are that record, covering what we're finding and what we're fixing, written as we go.</p>
+    </div>
     <div id="insights-root">${innerHtml}</div>
   </div>
 </section>
