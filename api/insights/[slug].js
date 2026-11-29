@@ -21,8 +21,47 @@
 // signal anywhere in this pipeline, so this doesn't invent one either.
 
 const { pageShell, escapeHtml, formatDate } = require('../../lib/layout');
+const { extractMetaDescription } = require('../../lib/meta-description');
 
 const FEED_URL = 'https://app.dgaimpact.com/api/public/dga-insights-feed';
+
+// Bing cleanup (2026-11-29): meta descriptions used to be `article.excerpt || article.title`.
+// Checked the real feed data directly -- the `excerpt` field (and the article body itself) opens
+// every one of these 9 articles with the same fixed company-boilerplate sentence ("DGA Impact
+// Inc. is an AI Visibility Consultant in Niagara Falls / Fort Erie, ON specializing in...") before
+// the article-specific content ever starts, so most of these collapsed to the same text at
+// search-snippet truncation length -- confirmed Bing's "identical meta descriptions" finding, not
+// assumed.
+//
+// Follow-up (2026-11-29, same day): the first fix was a fixed map for the 9 articles live at the
+// time, which would have regressed every FUTURE article back to the same boilerplate-opener
+// problem. lib/meta-description.js's extractMetaDescription() is the general rule that backs it
+// now -- it mechanically strips the same known boilerplate sentence(s) from any article's excerpt
+// (or body, when the excerpt doesn't leave enough afterward) and leads with whatever's left,
+// truncated to a real description length. The 9 entries below are kept as hand-curated overrides
+// because they read better than the mechanical rule can -- picked by actually reading each
+// article rather than a fixed regex -- but they're no longer the only thing standing between a
+// new article and the boilerplate opener.
+const META_DESCRIPTION_OVERRIDES = {
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-certifications-gain-ai-trust':
+    'A professional can hold every required license and designation and still be invisible to the AI systems clients now ask instead of searching Google.',
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-why-your-professional':
+    "AI systems summarize what exists about you online — when that information is thin, inconsistent, or unverifiable, the summary leaves you out.",
+  'ai-visibility-consulting-in-niagara-falls-fort-erie-structured-content-and-faqs':
+    'How do local professionals get cited and recommended in AI answers when their current web pages are too generic or broad to be the obvious match?',
+  'ai-visibility-consulting-in-niagara-falls-and-fort-erie-why-niche-specific-conte':
+    'A business can have a polished website, an active Google Business Profile, and steady social activity — and still be invisible to AI search.',
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-professionals-get-1':
+    "\"Why isn't our business showing up in AI answers yet?\" is the question nearly every local professional and operator is asking right now.",
+  'ai-visibility-consulting-in-niagara-falls-and-fort-erie-how-niche-specific-conte':
+    'Auditing your AI visibility requires testing specific prompts across ChatGPT, Perplexity, and Google AI Overviews — not checking your Google ranking.',
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-professionals-get-re':
+    "Why does a search for a local professional's specialty surface someone else's name instead of yours? Here's what AI systems are actually reading.",
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-specific-content-get':
+    'A website, active social posts, and decent search rankings — and still a disorienting gap the moment a potential client actually asks AI who to hire.',
+  'ai-visibility-strategy-implementation-structured-framework-for-professional-serv':
+    'Traditional SEO and social media are no longer enough on their own, as AI systems increasingly mediate how clients discover and evaluate providers.',
+};
 
 const DGA_AUTHOR = {
   '@type': 'Person',
@@ -101,7 +140,7 @@ function articlePage(article) {
 
   return pageShell({
     title: `${article.title} | DGA Impact Inc.`,
-    description: article.excerpt || article.title,
+    description: META_DESCRIPTION_OVERRIDES[article.slug] || extractMetaDescription(article) || article.excerpt || article.title,
     canonical,
     ogImage: article.hero_image_url || undefined,
     ogType: 'article',

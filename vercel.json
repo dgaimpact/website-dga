@@ -3,5 +3,8 @@
     { "source": "/insights", "destination": "/api/insights" },
     { "source": "/insights/:slug", "destination": "/api/insights/:slug" },
     { "source": "/sitemap.xml", "destination": "/api/sitemap" }
+  ],
+  "crons": [
+    { "path": "/api/cron/indexnow-submit", "schedule": "0 13 * * *" }
   ]
 }
