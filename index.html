@@ -108,6 +108,19 @@
 
   .nav-links a:hover { color: var(--white); }
 
+  .nav-insights { color: var(--green) !important; display: flex; align-items: center; gap: 6px; }
+
+  .nav-pill-new {
+    background: rgba(164, 214, 94, 0.14);
+    color: var(--green);
+    border: 1px solid rgba(164, 214, 94, 0.4);
+    border-radius: 999px;
+    padding: 1px 7px;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
   .nav-cta {
     background: var(--green) !important;
     color: var(--navy) !important;
@@ -985,6 +998,7 @@
     <li><a href="#products">Products</a></li>
     <li><a href="#opportunity">Why AI</a></li>
     <li><a href="#about">About</a></li>
+    <li><a href="/insights" class="nav-insights">Insights <span class="nav-pill-new">NEW</span></a></li>
     <li><a href="#cta" class="nav-cta">Get Started →</a></li>
   </ul>
 </nav>
