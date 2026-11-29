@@ -123,13 +123,12 @@ check('the daily route requires lib/insights-feed (the shared, filtered article 
 check('the daily route filters by published_at within the last 24h, not a full resubmit', /published_at/.test(dailyRoute) && /24/.test(dailyRoute));
 check('the daily route does NOT unconditionally submit every article (no bare "articles.map" over the full list)', !/articles\.map\(/.test(dailyRoute));
 
-// ─── IndexNow: separate one-time full-catalog route, not on the daily schedule ───
-
-check('a separate one-time full-submit route exists', fs.existsSync(path.join(ROOT, 'api/cron/indexnow-initial-submit.js')));
-if (fs.existsSync(path.join(ROOT, 'api/cron/indexnow-initial-submit.js'))) {
-  const initialRoute = fs.readFileSync(path.join(ROOT, 'api/cron/indexnow-initial-submit.js'), 'utf8');
-  check('the one-time route submits the full current catalog (homepage, /insights, every article)', /www\.dgaimpact\.com\/'/.test(initialRoute) && /www\.dgaimpact\.com\/insights'/.test(initialRoute) && /articles\.map/.test(initialRoute));
-}
+// ─── IndexNow: the one-time full-catalog route was deliberately temporary ───
+// It had no auth of its own (website-dga has no existing secret to gate it with, and adding one
+// just to protect a route meant to run exactly once would outlive its own purpose) -- so instead
+// of defending it permanently, it was removed once its one real submission (2026-11-29, 11 URLs,
+// 200) confirmed it worked. It must not come back as a live, unauthenticated route.
+check('the one-time full-submit route no longer exists (removed after its single confirmed use, not left as a standing public endpoint)', !fs.existsSync(path.join(ROOT, 'api/cron/indexnow-initial-submit.js')));
 
 const vercelJson = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
 check('vercel.json schedules ONLY the daily (24h) route as a cron, not the one-time full-submit route', Array.isArray(vercelJson.crons) && vercelJson.crons.some((c) => c.path === '/api/cron/indexnow-submit') && !vercelJson.crons.some((c) => c.path === '/api/cron/indexnow-initial-submit'));
