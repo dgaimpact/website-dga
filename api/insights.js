@@ -13,7 +13,7 @@
 // coordinating a second fetch, and it means every article is already in the crawlable HTML
 // regardless of whether a visitor (or a bot) ever clicks the button at all.
 
-const FEED_URL = 'https://ah.dgaimpact.com/api/public/dga-insights-feed';
+const FEED_URL = 'https://app.dgaimpact.com/api/public/dga-insights-feed';
 const PAGE_SIZE = 3;
 
 function escapeHtml(s) {
