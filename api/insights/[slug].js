@@ -54,7 +54,7 @@ const META_DESCRIPTION_OVERRIDES = {
   'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-professionals-get-1':
     "\"Why isn't our business showing up in AI answers yet?\" is the question nearly every local professional and operator is asking right now.",
   'ai-visibility-consulting-in-niagara-falls-and-fort-erie-how-niche-specific-conte':
-    'AI Overviews now appear in about 25% of Google searches — businesses without structured content for AI systems are effectively absent from them.',
+    'Auditing your AI visibility requires testing specific prompts across ChatGPT, Perplexity, and Google AI Overviews — not checking your Google ranking.',
   'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-professionals-get-re':
     "Why does a search for a local professional's specialty surface someone else's name instead of yours? Here's what AI systems are actually reading.",
   'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-specific-content-get':
