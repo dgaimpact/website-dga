@@ -1,5 +1,5 @@
 {
   "rewrites": [
-    { "source": "/insights", "destination": "/insights.html" }
+    { "source": "/insights", "destination": "/api/insights" }
   ]
 }

@@ -1,4 +1,67 @@
-<!DOCTYPE html>
+// SL-022 Phase 1, AI-crawler/Bing fix (2026-11-29): server-renders the /insights page with real
+// article content in the initial HTML response, instead of insights.html's prior client-side
+// fetch() + DOM render. A no-JS fetch of the old page returned ~109 words, almost entirely nav/
+// footer boilerplate, with "Loading articles..." standing in for every article -- confirmed by a
+// real fetch against the PR preview before this fix, not assumed.
+//
+// vercel.json's rewrite now points /insights at this function instead of the static
+// insights.html file, which has been removed -- one source of truth for this route, not two.
+//
+// "Load more" no longer re-fetches: ALL articles returned by the feed (up to 20, the feed's own
+// current cap) are rendered into the HTML up front, most hidden via a `hidden` attribute. The
+// button just removes `hidden` from the next 3, client-side, with no network call -- simpler than
+// coordinating a second fetch, and it means every article is already in the crawlable HTML
+// regardless of whether a visitor (or a bot) ever clicks the button at all.
+
+const FEED_URL = 'https://ah.dgaimpact.com/api/public/dga-insights-feed';
+const PAGE_SIZE = 3;
+
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDate(iso) {
+  try {
+    return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
+  } catch (e) {
+    return '';
+  }
+}
+
+function cardHtml(a, index) {
+  const img = a.hero_image_url
+    ? `<img src="${escapeHtml(a.hero_image_url)}" alt="" loading="lazy">`
+    : '';
+  const hidden = index >= PAGE_SIZE ? ' hidden' : '';
+  return `<a class="insight-card" data-card-index="${index}"${hidden} href="${escapeHtml(a.url)}" target="_blank" rel="noopener">` +
+    img +
+    `<div class="insight-card-body">` +
+      `<div class="insight-card-date">${escapeHtml(formatDate(a.published_at))}</div>` +
+      `<div class="insight-card-title">${escapeHtml(a.title)}</div>` +
+      `<div class="insight-card-excerpt">${escapeHtml(a.excerpt)}</div>` +
+      `<div class="insight-card-link">Read more →</div>` +
+    `</div>` +
+  `</a>`
+}
+
+function bodyHtml(articles) {
+  if (!articles || articles.length === 0) {
+    return '<div class="insights-state">No articles published yet — check back soon.</div>'
+  }
+  const cards = articles.map((a, i) => cardHtml(a, i)).join('')
+  const loadMoreButton = articles.length > PAGE_SIZE
+    ? '<div class="insights-load-more"><button type="button" id="insights-load-more-btn">Load more articles</button></div>'
+    : ''
+  return `<div class="insights-grid" id="insights-grid-inner">${cards}</div><div id="insights-load-more-wrap">${loadMoreButton}</div>`
+}
+
+function page(innerHtml) {
+  return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <!-- Google tag (gtag.js) -->
@@ -108,6 +171,8 @@
     .insights-grid { grid-template-columns: 1fr; }
   }
 
+  .insight-card[hidden] { display: none; }
+
   .insights-load-more {
     display: flex;
     justify-content: center;
@@ -176,7 +241,7 @@
 <!-- NAV -->
 <nav>
   <div class="nav-brand">
-    <img src="dga-logo.png" alt="DGA Impact Inc.™" class="nav-logo">
+    <img src="/dga-logo.png" alt="DGA Impact Inc.™" class="nav-logo">
     <span class="nav-name">DGA Impact Inc.™</span>
   </div>
   <ul class="nav-links">
@@ -199,9 +264,7 @@
 
 <section style="padding-top: 0;">
   <div class="section-inner">
-    <div id="insights-root">
-      <div class="insights-state">Loading articles…</div>
-    </div>
+    <div id="insights-root">${innerHtml}</div>
   </div>
 </section>
 
@@ -210,7 +273,7 @@
   <div class="footer-inner">
     <div class="footer-brand-section">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
-        <img src="dga-logo.png" alt="DGA Impact Inc." style="width:40px;height:40px;">
+        <img src="/dga-logo.png" alt="DGA Impact Inc." style="width:40px;height:40px;">
         <h3 style="margin:0;">DGA Impact Inc.™</h3>
       </div>
       <p>Building AI-powered platforms that help professionals grow, get found, and scale.</p>
@@ -245,91 +308,44 @@
 </footer>
 
 <script>
-  // SL-022 Phase 1: fetches DGA Impact Inc.'s own published Content Vault articles from the
-  // authority-hub-frontend public feed endpoint (app/api/public/dga-insights-feed/route.ts).
-  // Plain fetch + DOM render, no framework — matches this site's existing all-static build.
+  // No fetch here anymore -- every article is already in the HTML above. "Load more" just
+  // reveals the next PAGE_SIZE hidden cards already present in the DOM.
   (function () {
-    var FEED_URL = 'https://ah.dgaimpact.com/api/public/dga-insights-feed';
-    var root = document.getElementById('insights-root');
-
-    function escapeHtml(s) {
-      var div = document.createElement('div');
-      div.textContent = s || '';
-      return div.innerHTML;
-    }
-
-    function formatDate(iso) {
-      try {
-        return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-      } catch (e) {
-        return '';
+    var PAGE_SIZE = ${PAGE_SIZE};
+    var btn = document.getElementById('insights-load-more-btn');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var hiddenCards = document.querySelectorAll('.insight-card[hidden]');
+      for (var i = 0; i < Math.min(PAGE_SIZE, hiddenCards.length); i++) {
+        hiddenCards[i].removeAttribute('hidden');
       }
-    }
-
-    // "Load more" pages over the articles already returned by one feed call (up to 20 today —
-    // the feed endpoint has no offset/limit params yet, so this is client-side pagination over
-    // one fetched batch, not a second server round-trip. PAGE_SIZE matches the fixed 3-column
-    // desktop grid so a full row loads at a time.
-    var PAGE_SIZE = 3;
-    var allArticles = [];
-    var shown = 0;
-
-    function cardHtml(a) {
-      var img = a.hero_image_url
-        ? '<img src="' + escapeHtml(a.hero_image_url) + '" alt="" loading="lazy">'
-        : '';
-      return '' +
-        '<a class="insight-card" href="' + escapeHtml(a.url) + '" target="_blank" rel="noopener">' +
-          img +
-          '<div class="insight-card-body">' +
-            '<div class="insight-card-date">' + escapeHtml(formatDate(a.published_at)) + '</div>' +
-            '<div class="insight-card-title">' + escapeHtml(a.title) + '</div>' +
-            '<div class="insight-card-excerpt">' + escapeHtml(a.excerpt) + '</div>' +
-            '<div class="insight-card-link">Read more →</div>' +
-          '</div>' +
-        '</a>';
-    }
-
-    function renderPage() {
-      var grid = document.getElementById('insights-grid-inner');
-      var slice = allArticles.slice(0, shown);
-      grid.innerHTML = slice.map(cardHtml).join('');
-      var loadMoreWrap = document.getElementById('insights-load-more-wrap');
-      loadMoreWrap.innerHTML = shown < allArticles.length
-        ? '<div class="insights-load-more"><button type="button" id="insights-load-more-btn">Load more articles</button></div>'
-        : '';
-      var btn = document.getElementById('insights-load-more-btn');
-      if (btn) {
-        btn.addEventListener('click', function () {
-          shown = Math.min(shown + PAGE_SIZE, allArticles.length);
-          renderPage();
-        });
+      if (document.querySelectorAll('.insight-card[hidden]').length === 0) {
+        btn.parentElement.innerHTML = '';
       }
-    }
-
-    function render(articles) {
-      if (!articles || articles.length === 0) {
-        root.innerHTML = '<div class="insights-state">No articles published yet — check back soon.</div>';
-        return;
-      }
-      allArticles = articles;
-      shown = Math.min(PAGE_SIZE, allArticles.length);
-      root.innerHTML = '<div class="insights-grid" id="insights-grid-inner"></div><div id="insights-load-more-wrap"></div>';
-      renderPage();
-    }
-
-    fetch(FEED_URL)
-      .then(function (res) {
-        if (!res.ok) throw new Error('feed request failed: ' + res.status);
-        return res.json();
-      })
-      .then(function (data) { render(data.articles); })
-      .catch(function (err) {
-        console.error('[Insights] feed fetch failed:', err);
-        root.innerHTML = '<div class="insights-state">Articles are temporarily unavailable — please check back soon.</div>';
-      });
+    });
   })();
 </script>
 
 </body>
 </html>
+`
+}
+
+module.exports = async (req, res) => {
+  let articles = []
+  try {
+    const feedRes = await fetch(FEED_URL, { signal: AbortSignal.timeout(8000) })
+    if (feedRes.ok) {
+      const data = await feedRes.json()
+      articles = Array.isArray(data.articles) ? data.articles : []
+    } else {
+      console.error('[insights] feed returned', feedRes.status)
+    }
+  } catch (err) {
+    console.error('[insights] feed fetch failed:', err && err.message)
+  }
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8')
+  res.setHeader('Cache-Control', 'public, max-age=0, s-maxage=300, stale-while-revalidate=600')
+  res.status(200).send(page(bodyHtml(articles)))
+}
