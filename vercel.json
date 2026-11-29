@@ -1,5 +1,7 @@
 {
   "rewrites": [
-    { "source": "/insights", "destination": "/api/insights" }
+    { "source": "/insights", "destination": "/api/insights" },
+    { "source": "/insights/:slug", "destination": "/api/insights/:slug" },
+    { "source": "/sitemap.xml", "destination": "/api/sitemap" }
   ]
 }
