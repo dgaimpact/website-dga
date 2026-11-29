@@ -24,6 +24,41 @@ const { pageShell, escapeHtml, formatDate } = require('../../lib/layout');
 
 const FEED_URL = 'https://app.dgaimpact.com/api/public/dga-insights-feed';
 
+// Bing cleanup (2026-11-29): meta descriptions used to be `article.excerpt || article.title`.
+// Checked the real feed data directly -- the `excerpt` field (and the article body itself) opens
+// every one of these 9 articles with the same fixed company-boilerplate sentence ("DGA Impact
+// Inc. is an AI Visibility Consultant in Niagara Falls / Fort Erie, ON specializing in...") before
+// the article-specific content ever starts, so most of these collapsed to the same text at
+// search-snippet truncation length -- confirmed Bing's "identical meta descriptions" finding, not
+// assumed. Each entry below leads with that same article's own first SUBSTANTIVE sentence instead
+// (hand-picked from the real body, skipping both the boilerplate intro and the generic
+// market-coverage filler sentence that follows it in several of these), ~140-150 characters.
+// Known limitation, flagged rather than silently extended: this is a fixed map for the 9 articles
+// live today, not a general extractor -- a FUTURE article not in this map falls back to the exact
+// prior behavior (excerpt, else title), which may reproduce the same boilerplate-opener problem
+// if the underlying P4 content-generation pipeline still opens every article the same way. That
+// pipeline fix is a separate, bigger piece of scope this PR doesn't touch.
+const META_DESCRIPTION_OVERRIDES = {
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-certifications-gain-ai-trust':
+    'A professional can hold every required license and designation and still be invisible to the AI systems clients now ask instead of searching Google.',
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-why-your-professional':
+    "AI systems summarize what exists about you online — when that information is thin, inconsistent, or unverifiable, the summary leaves you out.",
+  'ai-visibility-consulting-in-niagara-falls-fort-erie-structured-content-and-faqs':
+    'How do local professionals get cited and recommended in AI answers when their current web pages are too generic or broad to be the obvious match?',
+  'ai-visibility-consulting-in-niagara-falls-and-fort-erie-why-niche-specific-conte':
+    'A business can have a polished website, an active Google Business Profile, and steady social activity — and still be invisible to AI search.',
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-professionals-get-1':
+    "\"Why isn't our business showing up in AI answers yet?\" is the question nearly every local professional and operator is asking right now.",
+  'ai-visibility-consulting-in-niagara-falls-and-fort-erie-how-niche-specific-conte':
+    'AI Overviews now appear in about 25% of Google searches — businesses without structured content for AI systems are effectively absent from them.',
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-professionals-get-re':
+    "Why does a search for a local professional's specialty surface someone else's name instead of yours? Here's what AI systems are actually reading.",
+  'ai-visibility-strategy-in-niagara-falls-fort-erie-how-niche-specific-content-get':
+    'A website, active social posts, and decent search rankings — and still a disorienting gap the moment a potential client actually asks AI who to hire.',
+  'ai-visibility-strategy-implementation-structured-framework-for-professional-serv':
+    'Traditional SEO and social media are no longer enough on their own, as AI systems increasingly mediate how clients discover and evaluate providers.',
+};
+
 const DGA_AUTHOR = {
   '@type': 'Person',
   name: 'DGA Impact Inc.',
@@ -101,7 +136,7 @@ function articlePage(article) {
 
   return pageShell({
     title: `${article.title} | DGA Impact Inc.`,
-    description: article.excerpt || article.title,
+    description: META_DESCRIPTION_OVERRIDES[article.slug] || article.excerpt || article.title,
     canonical,
     ogImage: article.hero_image_url || undefined,
     ogType: 'article',
