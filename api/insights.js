@@ -22,7 +22,7 @@ const PAGE_SIZE = 3;
 
 function cardHtml(a, index) {
   const img = a.hero_image_url
-    ? `<img src="${escapeHtml(a.hero_image_url)}" alt="" loading="lazy">`
+    ? `<img src="${escapeHtml(a.hero_image_url)}" alt="${escapeHtml(a.title)}" loading="lazy">`
     : '';
   const hidden = index >= PAGE_SIZE ? ' hidden' : '';
   const href = a.slug ? `/insights/${encodeURIComponent(a.slug)}` : escapeHtml(a.url);
