@@ -1259,18 +1259,7 @@
   <div class="signup-inner">
     <h2 class="animate-in">Stay in the Loop</h2>
     <p class="animate-in">Occasional updates on Authority Hub™ and what we're building next. No spam.</p>
-    <form id="signupForm" class="signup-form animate-in" novalidate>
-      <div class="signup-fields">
-        <input type="text" id="signupName" name="name" placeholder="Your name" required maxlength="200">
-        <input type="email" id="signupEmail" name="email" placeholder="Your email" required maxlength="254">
-      </div>
-      <label class="signup-consent">
-        <input type="checkbox" id="signupConsent" name="consent" required>
-        <span>I agree to receive occasional email updates from DGA Impact Inc. You can unsubscribe anytime.</span>
-      </label>
-      <button type="submit" class="btn-primary signup-submit">Sign Up →</button>
-      <p id="signupMessage" class="signup-message" role="status"></p>
-    </form>
+    <a href="https://app.dgaimpact.com/subscribe" class="btn-primary animate-in">Sign Up →</a>
   </div>
 </section>
 
@@ -1332,61 +1321,6 @@ document.querySelectorAll('a[href^="#"]').forEach(anchor => {
     if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 });
-</script>
-
-<!-- Signup form -->
-<script>
-(function() {
-  var DGA_ACCOUNT_ID = '3826e3e4-2f76-46fc-8bfc-6553c34c7752'; // DGA-28213 — DGA Impact Inc.'s own AH account
-  var form = document.getElementById('signupForm');
-  var msg = document.getElementById('signupMessage');
-  if (!form) return;
-
-  form.addEventListener('submit', function(e) {
-    e.preventDefault();
-    var name = document.getElementById('signupName').value.trim();
-    var email = document.getElementById('signupEmail').value.trim();
-    var consent = document.getElementById('signupConsent').checked;
-    var submitBtn = form.querySelector('.signup-submit');
-
-    msg.textContent = '';
-    msg.className = 'signup-message';
-
-    if (!name || !email || !consent) {
-      msg.textContent = 'Please fill in your name, email, and check the consent box.';
-      msg.className = 'signup-message error';
-      return;
-    }
-
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Signing Up…';
-
-    fetch('https://app.dgaimpact.com/api/site-launch/contact', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ account_id: DGA_ACCOUNT_ID, full_name: name, email: email, consent: true }),
-    })
-      .then(function(res) { return res.json().then(function(json) { return { ok: res.ok, json: json }; }); })
-      .then(function(result) {
-        if (result.ok) {
-          msg.textContent = "You're in — thanks for signing up!";
-          msg.className = 'signup-message success';
-          form.reset();
-        } else {
-          msg.textContent = (result.json && result.json.error) || 'Something went wrong. Please try again.';
-          msg.className = 'signup-message error';
-        }
-      })
-      .catch(function() {
-        msg.textContent = 'Network error — please try again.';
-        msg.className = 'signup-message error';
-      })
-      .finally(function() {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Sign Up →';
-      });
-  });
-})();
 </script>
 
 </body>
