@@ -1297,13 +1297,29 @@
        confirmation and delivery entirely; this app takes no part. Embed is
        Nexus's own, byte-for-byte, except the fixed height="600px" attribute
        is replaced by the .nexus-signup-frame class below so the media query
-       can actually override it. 600px on desktop, ~480px under a 480px
-       breakpoint (no postMessage auto-resize known to exist), same values
-       used for TMGN's equivalent embed. -->
+       can actually override it.
+
+       Heights (Steve, Dec 2026 — the form was scrolling inside the original
+       600px/480px box on every page checked): 820px desktop / 980px under a
+       480px breakpoint are first guesses sized to fit the whole form without
+       internal scrolling — may still need adjusting from the preview. The
+       script below listens for a real resize message and overrides these
+       with the form's actual height when one arrives — found by reading
+       Nexus's own JS bundle (main-sM-DdHLA.js, same bundle for both the DGA
+       and TMGN forms) statically: it runs a ResizeObserver on its own
+       document.body and calls window.parent.postMessage({source:"an-pay",
+       type:"height", px:<number>}, <origin>). That code path is reached
+       through an object set via a "pay.back" server round-trip that, from
+       static reading alone, looks built for payment/checkout embeds
+       (/pay/.../checkout/...), not plain lead-capture /form/ embeds —
+       genuinely unconfirmed whether it ever fires here. The listener is kept
+       anyway: cheap, correctly origin/shape/range-restricted, and harmless
+       if it never fires, since the CSS heights above remain the fallback
+       either way. -->
   <style>
-    .nexus-signup-frame { height: 600px; }
+    .nexus-signup-frame { height: 820px; }
     @media (max-width: 480px) {
-      .nexus-signup-frame { height: 480px; }
+      .nexus-signup-frame { height: 980px; }
     }
   </style>
   <iframe
@@ -1342,6 +1358,21 @@
     }
     axSendVisit();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', axSendVisit);
+
+    // Auto-resize, if Nexus's form ever sends it (see comment above).
+    // Origin-locked to the form's own host, message-shape-checked, numeric only, clamped.
+    window.addEventListener('message', function (event) {
+      if (event.origin !== 'https://go.dgaimpact.com') return;
+      var data = event.data;
+      if (!data || data.source !== 'an-pay' || data.type !== 'height') return;
+      var px = Number(data.px);
+      if (!isFinite(px)) return;
+      px = Math.max(300, Math.min(2000, px));
+      var frames = document.querySelectorAll('iframe.nexus-signup-frame');
+      for (var i = 0; i < frames.length; i++) {
+        if (frames[i].contentWindow === event.source) frames[i].style.height = px + 'px';
+      }
+    });
   })();
   </script>
   <div class="footer-bottom">
